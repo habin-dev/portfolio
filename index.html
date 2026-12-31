@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex, nofollow">
+<title>포트폴리오</title>
+<style>html { height: 100%; background: #0b0616; color: #fff8ec; font: 600 1.1rem/1.7 system-ui, sans-serif; } body { height: 100%; margin: 0; display: grid; place-items: center; text-align: center; }</style>
+<body><p id="p">여는 중입니다…</p>
+<script type="module">
+// the key is in the link after #; see share.mjs
+const say = t => { document.getElementById('p').innerText = t; };
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+addEventListener('hashchange', () => location.reload());
+try {
+  const secret = location.hash.slice(1); if (!secret) throw 0;
+  const key = await crypto.subtle.importKey('raw', bytes(secret.replaceAll('-', '+').replaceAll('_', '/')), 'AES-GCM', false, ['decrypt']);
+  const reply = await fetch('site.bin', { cache: 'no-cache' }); if (!reply.ok) throw 1;
+  const box = new Uint8Array(await reply.arrayBuffer());
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12) }, key, box.slice(12));
+  const files = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  const TYPE = { webp: 'image/webp', woff2: 'font/woff2', pdf: 'application/pdf' }, urls = [];
+  for (const [name, data] of Object.entries(files)) { const type = TYPE[name.split('.').pop()]; if (type) urls.push([name, URL.createObjectURL(new Blob([bytes(data)], { type }))]); }
+  const text = name => urls.reduce((t, [n, u]) => t.replaceAll(n, u), new TextDecoder().decode(bytes(files[name])));
+  const app = URL.createObjectURL(new Blob([text('app.js')], { type: 'text/javascript' }));
+  const page = text('index.html').replace('src="app.js"', `src="${app}"`);
+  document.open(); document.write(page); document.close();
+} catch (e) { say(e === 1 || e instanceof TypeError ? '불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고침해 주세요.' : '받은 링크 전체를 그대로 눌러야 열립니다.\n링크가 잘리지 않았는지 확인해 주세요.'); }
+</script>
